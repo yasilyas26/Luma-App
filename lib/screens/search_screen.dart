@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data.dart';
+import '../network_status.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../tmdb_service.dart';
@@ -51,6 +52,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     _loadRecent();
+    NetworkStatus.online.addListener(_onNetwork);
     RoomService.findRoom(widget.code).then((r) {
       _room = r;
       _applyRoomFilters();
@@ -63,8 +65,14 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    NetworkStatus.online.removeListener(_onNetwork);
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Koneksi kembali: muat ulang otomatis jika sebelumnya gagal.
+  void _onNetwork() {
+    if (NetworkStatus.online.value && _error != null && mounted) _load();
   }
 
   /// Samakan filter dengan pilihan host di room.
@@ -128,10 +136,10 @@ class _SearchScreenState extends State<SearchScreen> {
         _items = r;
         _loading = false;
       });
-    } on AppError catch (e) {
+    } catch (e) {
       if (id != _req || !mounted) return;
       setState(() {
-        _error = e.message;
+        _error = ErrorView.messageOf(e);
         _loading = false;
       });
     }
@@ -227,13 +235,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           for (var i = 0; i < 4; i++) const FilmCardSkeleton(),
                         ]
                       else if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Center(
-                            child: Text(_error!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: C.pink)),
-                          ),
+                        ErrorView(
+                          title: 'Film gagal dimuat',
+                          message: _error!,
+                          onRetry: _load,
                         )
                       else if (results.isEmpty)
                         Padding(
@@ -310,7 +315,8 @@ class _SearchScreenState extends State<SearchScreen> {
                       height: 24,
                       decoration: BoxDecoration(
                           color: C.border, shape: BoxShape.circle),
-                      child: const Icon(Icons.close, size: 14),
+                      child: const Icon(Icons.close,
+                          size: 14, semanticLabel: 'Hapus teks pencarian'),
                     ),
                   ),
                 ],
@@ -741,8 +747,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           setState(() => _recent.remove(r));
                           _saveRecent();
                         },
-                        child:
-                            Icon(Icons.close, size: 15, color: C.muted),
+                        child: Icon(Icons.close,
+                            size: 15,
+                            color: C.muted,
+                            semanticLabel: 'Hapus "$r" dari riwayat'),
                       ),
                     ]),
                   ),

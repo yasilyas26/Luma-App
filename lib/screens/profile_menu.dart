@@ -1,24 +1,40 @@
 import 'package:flutter/material.dart';
 
-import '../services.dart';
-import '../theme.dart';
+import '../services.dart'; //AuthService (signOut, name, email)
+import '../theme.dart'; //C (card, muted, accent, border, text)
 import 'auth_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
 import 'user_avatar.dart';
 
-/// Tombol avatar di pojok kanan atas. Ketuk untuk membuka sidebar akun yang
-/// slide dari kanan (latar gelap) berisi: Profil, Pengaturan, Log out.
+/// Foto profil di pojok kanan atas, pembuka menu akun.
 class ProfileMenuButton extends StatelessWidget {
   const ProfileMenuButton({super.key, required this.onChanged, this.onHistory});
 
-  /// Dipanggil saat "Riwayat ruangan" dipilih.
+  /// Callback menu Riwayat ruangan.
   final VoidCallback? onHistory;
 
-  /// Dipanggil setelah kembali dari Profil/Pengaturan (untuk menyegarkan nama).
+  /// Callback refresh nama setelah dari Profil/Pengaturan.
   final VoidCallback onChanged;
 
-  Future<void> _open(BuildContext context) async {
+  // ── Tombol avatar ──────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    // Avatar + tooltip.
+    return Tooltip(
+      message: 'Menu akun',
+      child: GestureDetector(
+        onTap: () => _openSidebar(context),
+        child: const UserAvatar(size: 44),
+      ),
+    );
+  }
+
+  // ── Menu akun ─────────────────────────────────────────────────────────
+
+  // Membuka menu akun.
+  Future<void> _openSidebar(BuildContext context) async {
     final choice = await showGeneralDialog<String>(
       context: context,
       barrierDismissible: true,
@@ -32,10 +48,16 @@ class ProfileMenuButton extends StatelessWidget {
             curve: Curves.easeOutCubic,
             reverseCurve: Curves.easeInCubic),
       ),
+      // Animasi ada di _AccountSidebar.
       transitionBuilder: (_, __, ___, child) => child,
     );
+    // Tidak ada pilihan.
     if (choice == null || !context.mounted) return;
+    await _handleChoice(context, choice);
+  }
 
+  // Router menu: Profil, Riwayat, Pengaturan, Log out.
+  Future<void> _handleChoice(BuildContext context, String choice) async {
     switch (choice) {
       case 'profile':
         await Navigator.of(context)
@@ -52,9 +74,25 @@ class ProfileMenuButton extends StatelessWidget {
     }
   }
 
+  // ── Log out ────────────────────────────────────────────────────────────
+
+  // Alur logout.
   Future<void> _logout(BuildContext context) async {
+    if (!await _confirmLogout(context)) return;
+    // Hapus cache foto profil.
+    ProfilePhoto.clear();
+    await AuthService.signOut();
+    if (!context.mounted) return;
+    // Reset navigasi ke AuthScreen.
+    Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthScreen()), (_) => false);
+  }
+
+  // Dialog konfirmasi logout (true = lanjut).
+  Future<bool> _confirmLogout(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
+      // Warna latar dialog.
       barrierColor: Colors.black.withValues(alpha: 0.75),
       builder: (ctx) => AlertDialog(
         backgroundColor: C.card,
@@ -62,52 +100,42 @@ class ProfileMenuButton extends StatelessWidget {
         content: const Text(
             'Kamu perlu login lagi untuk membuat atau bergabung ke room.'),
         actions: [
+          // Batal.
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text('Batal', style: TextStyle(color: C.muted))),
+          // Log out.
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Log out', style: TextStyle(color: C.accent))),
         ],
       ),
     );
-    if (ok != true) return;
-    ProfilePhoto.clear();
-    await AuthService.signOut();
-    if (!context.mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const AuthScreen()), (_) => false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Menu akun',
-      child: GestureDetector(
-        onTap: () => _open(context),
-        child: const UserAvatar(size: 44),
-      ),
-    );
+    return ok == true;
   }
 }
 
+// Tampilan panel menu akun.
 class _AccountSidebar extends StatelessWidget {
   const _AccountSidebar({required this.showHistory, required this.animation});
+
+  /// Status menu Riwayat ruangan (tampil/tidak).
   final bool showHistory;
+
+  /// Animasi geser panel.
   final Animation<double> animation;
+
+  // ── Layout panel ───────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    // Lebar layar, maks 640px.
     final width = size.width < 640 ? size.width : 640.0;
-    // Skala ikut ukuran layar (acuan 390px) supaya font, avatar, dan ikon
-    // proporsional di layar kecil maupun besar.
+    // Skala ukuran teks dan ikon.
     final s = (width / 390).clamp(0.85, 1.2).toDouble();
     final panelW = (340 * s) < width * 0.85 ? 340 * s : width * 0.85;
-    // Slide dipasang di panel (bukan di Align selebar layar) supaya offset 1
-    // = lebar panel dan panel muncul tepat dari tepi kanan layar.
-    // ClipRect: di layar lebar app dibatasi kolom 640px (phoneFrame), jadi
-    // panel tidak boleh tergambar di luar kolom saat slide masuk.
+    // ClipRect: batas area animasi.
     return ClipRect(
       child: Align(
         alignment: Alignment.centerRight,
@@ -126,52 +154,19 @@ class _AccountSidebar extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(20 * s, 12 * s, 20 * s, 20 * s),
                   child: Column(
                     children: [
+                      // Area scroll; Log out di luarnya.
                       Expanded(
                         child: SingleChildScrollView(
                           child: Column(
                             children: [
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: IconButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  icon: Icon(Icons.close, color: C.muted, size: 24 * s),
-                                  tooltip: 'Tutup',
-                                ),
-                              ),
-                              UserAvatar(size: 84 * s),
-                              SizedBox(height: 14 * s),
-                              Text(AuthService.name,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 19 * s,
-                                      fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 4),
-                              Text(AuthService.email,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 13.5 * s, color: C.muted)),
-                              SizedBox(height: 20 * s),
-                              Divider(height: 1, color: C.border),
-                              const SizedBox(height: 10),
-                              _row(context, s, 'profile', Icons.person_outline,
-                                  'Profil'),
-                              if (showHistory)
-                                _row(context, s, 'history', Icons.history,
-                                    'Riwayat ruangan'),
-                              _row(context, s, 'settings', Icons.settings_outlined,
-                                  'Pengaturan'),
+                              _closeButton(context, s),
+                              _userInfo(s),
+                              _menuList(context, s),
                             ],
                           ),
                         ),
                       ),
-                      Divider(height: 1, color: C.border),
-                      const SizedBox(height: 10),
-                      _row(context, s, 'logout', Icons.logout, 'Log out',
-                          color: C.accent),
+                      _logoutButton(context, s),
                     ],
                   ),
                 ),
@@ -183,7 +178,70 @@ class _AccountSidebar extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, double s, String value, IconData icon, String label,
+  // ── Komponen panel ──────────────────────────────────────────────────────────
+
+  // Tombol X.
+  Widget _closeButton(BuildContext context, double s) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: IconButton(
+        onPressed: () => Navigator.pop(context),
+        icon: Icon(Icons.close, color: C.muted, size: 24 * s),
+        tooltip: 'Tutup',
+      ),
+    );
+  }
+
+  // Data akun user.
+  Widget _userInfo(double s) {
+    return Column(
+      children: [
+        UserAvatar(size: 84 * s),
+        SizedBox(height: 14 * s),
+        Text(AuthService.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 19 * s, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(AuthService.email,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13.5 * s, color: C.muted)),
+        SizedBox(height: 20 * s),
+      ],
+    );
+  }
+
+  // Item menu utama.
+  Widget _menuList(BuildContext context, double s) {
+    return Column(
+      children: [
+        Divider(height: 1, color: C.border),
+        const SizedBox(height: 10),
+        _row(context, s, 'profile', Icons.person_outline, 'Profil'),
+        if (showHistory)
+          _row(context, s, 'history', Icons.history, 'Riwayat ruangan'),
+        _row(context, s, 'settings', Icons.settings_outlined, 'Pengaturan'),
+      ],
+    );
+  }
+
+  // Item Log out.
+  Widget _logoutButton(BuildContext context, double s) {
+    return Column(
+      children: [
+        Divider(height: 1, color: C.border),
+        const SizedBox(height: 10),
+        _row(context, s, 'logout', Icons.logout, 'Log out', color: C.accent),
+      ],
+    );
+  }
+
+  // Item menu. [value] kode pilihan, [s] skala, [color] warna khusus.
+  Widget _row(
+      BuildContext context, double s, String value, IconData icon, String label,
       {Color? color}) {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -200,6 +258,7 @@ class _AccountSidebar extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     color: color ?? C.text)),
             const Spacer(),
+            // Ikon panah.
             if (color == null)
               Icon(Icons.chevron_right, size: 22 * s, color: C.muted),
           ],

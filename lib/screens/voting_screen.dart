@@ -48,8 +48,8 @@ class _VotingScreenState extends State<VotingScreen> {
     try {
       await RoomService.vote(widget.code, f.id);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(
-          builder: (_) => ResultScreen(code: widget.code)));
+      Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => ResultScreen(code: widget.code)));
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -73,12 +73,14 @@ class _VotingScreenState extends State<VotingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(f.title,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text('Sutradara: ${f.director} • IMDb ${f.rating}',
                 style: TextStyle(fontSize: 12.5, color: C.muted)),
             const SizedBox(height: 12),
-            Text(f.synopsis, style: const TextStyle(fontSize: 13.5, height: 1.5)),
+            Text(f.synopsis,
+                style: const TextStyle(fontSize: 13.5, height: 1.5)),
             const SizedBox(height: 8),
           ],
         ),
@@ -104,7 +106,8 @@ class _VotingScreenState extends State<VotingScreen> {
                         alignment: Alignment.centerLeft,
                         child: Skeleton(width: 190, height: 12)),
                     SizedBox(height: 12),
-                    Expanded(child: Skeleton(height: double.infinity, radius: 16)),
+                    Expanded(
+                        child: Skeleton(height: double.infinity, radius: 16)),
                     SizedBox(height: 22),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -121,7 +124,9 @@ class _VotingScreenState extends State<VotingScreen> {
                 ),
               );
             }
-            final films = [for (final p in snap.data ?? const <PickData>[]) p.film];
+            final films = [
+              for (final p in snap.data ?? const <PickData>[]) p.film
+            ];
             if (films.isEmpty) {
               return Center(
                   child: Text('Belum ada kandidat film',
@@ -137,14 +142,14 @@ class _VotingScreenState extends State<VotingScreen> {
                   const SizedBox(height: 18),
                   Row(
                     children: [
-                      Text('FILM ${_index + 1} DARI ${films.length} KANDIDAT FINAL',
+                      Text(
+                          'FILM ${_index + 1} DARI ${films.length} KANDIDAT FINAL',
                           style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: C.muted)),
                       const Spacer(),
-                      Icon(Icons.touch_app_outlined,
-                          size: 14, color: C.pink),
+                      Icon(Icons.touch_app_outlined, size: 14, color: C.pink),
                       const SizedBox(width: 4),
                       Text('Interaktif',
                           style: TextStyle(
@@ -157,29 +162,31 @@ class _VotingScreenState extends State<VotingScreen> {
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, box) => Center(
-                      child: GestureDetector(
-                        onPanUpdate: (d) => setState(() => _dx += d.delta.dx),
-                        onPanEnd: (_) {
-                          if (_dx > 110) {
-                            _fling(1, film, films.length);
-                          } else if (_dx < -110) {
-                            _fling(-1, film, films.length);
-                          } else {
-                            setState(() => _dx = 0);
-                          }
-                        },
-                        child: AnimatedContainer(
-                          duration: Duration(
-                              milliseconds: _anim ? 280 : (_dx == 0 ? 200 : 0)),
-                          curve: Curves.easeOut,
-                          transform: Matrix4.identity()
-                            ..translate(_dx)
-                            ..rotateZ(_dx / 1500),
-                          transformAlignment: Alignment.bottomCenter,
-                          child: _card(film, (box.maxHeight - 170).clamp(150.0, 340.0)),
+                        child: GestureDetector(
+                          onPanUpdate: (d) => setState(() => _dx += d.delta.dx),
+                          onPanEnd: (_) {
+                            if (_dx > 110) {
+                              _fling(1, film, films.length);
+                            } else if (_dx < -110) {
+                              _fling(-1, film, films.length);
+                            } else {
+                              setState(() => _dx = 0);
+                            }
+                          },
+                          child: AnimatedContainer(
+                            duration: Duration(
+                                milliseconds:
+                                    _anim ? 280 : (_dx == 0 ? 200 : 0)),
+                            curve: Curves.easeOut,
+                            transform: Matrix4.identity()
+                              ..translate(_dx)
+                              ..rotateZ(_dx / 1500),
+                            transformAlignment: Alignment.bottomCenter,
+                            child: _card(film,
+                                (box.maxHeight - 170).clamp(150.0, 340.0)),
+                          ),
                         ),
                       ),
-                    ),
                     ),
                   ),
                   Row(
@@ -222,18 +229,31 @@ class _VotingScreenState extends State<VotingScreen> {
   }
 
   Widget _round(IconData icon, double size, Color fg, VoidCallback t) {
-    return InkWell(
-      customBorder: const CircleBorder(),
-      onTap: t,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: C.chip,
-          shape: BoxShape.circle,
-          border: Border.all(color: C.border),
+    final label = switch (icon) {
+      Icons.close => 'Lewati film ini',
+      Icons.favorite => 'Suka film ini',
+      _ => 'Info film',
+    };
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: t,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: C.chip,
+              shape: BoxShape.circle,
+              border: Border.all(color: C.border),
+            ),
+            child: Icon(icon, color: fg, size: size * 0.42),
+          ),
         ),
-        child: Icon(icon, color: fg, size: size * 0.42),
       ),
     );
   }
@@ -256,7 +276,8 @@ class _VotingScreenState extends State<VotingScreen> {
                   children: [
                     const Icon(Icons.circle, size: 8, color: C.accent),
                     const SizedBox(width: 8),
-                    Text('${votes.length} dari ${members.length} anggota sudah vote',
+                    Text(
+                        '${votes.length} dari ${members.length} anggota sudah vote',
                         style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w600)),
                     const Spacer(),
@@ -313,14 +334,20 @@ class _VotingScreenState extends State<VotingScreen> {
           Stack(
             children: [
               Poster(f,
-                  width: double.infinity, height: posterHeight, radius: 0, rating: false),
+                  width: double.infinity,
+                  height: posterHeight,
+                  radius: 0,
+                  rating: false),
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.center,
                       end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, C.card.withValues(alpha: 0.95)],
+                      colors: [
+                        Colors.transparent,
+                        C.card.withValues(alpha: 0.95)
+                      ],
                     ),
                   ),
                 ),
@@ -398,8 +425,7 @@ class _VotingScreenState extends State<VotingScreen> {
                 Text(f.synopsis,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13, height: 1.4, color: C.soft)),
+                    style: TextStyle(fontSize: 13, height: 1.4, color: C.soft)),
               ],
             ),
           ),
@@ -422,8 +448,6 @@ class _Badge extends StatelessWidget {
         ),
         child: Text(label,
             style: const TextStyle(
-                fontSize: 10,
-                color: C.onOverlay,
-                fontWeight: FontWeight.w700)),
+                fontSize: 10, color: C.onOverlay, fontWeight: FontWeight.w700)),
       );
 }

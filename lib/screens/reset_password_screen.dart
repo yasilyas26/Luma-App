@@ -159,7 +159,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       child: Icon(
           _hide ? Icons.visibility_outlined : Icons.visibility_off_outlined,
           size: 20,
-          color: C.muted),
+          color: C.muted,
+          semanticLabel: _hide ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',)
     );
     return [
       const Text('Buat Kata Sandi Baru',

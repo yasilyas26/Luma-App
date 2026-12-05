@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import 'data.dart';
 import 'photo_picker.dart';
+import 'theme.dart' show AppErrorLike;
 
 /// Link ke room, dipakai untuk "Salin Link" dan tautan ajakan.
 class AppLinks {
@@ -77,8 +78,9 @@ class PasswordRules {
 }
 
 /// Error dengan pesan siap tampil ke pengguna.
-class AppError implements Exception {
+class AppError implements Exception, AppErrorLike {
   AppError(this.message);
+  @override
   final String message;
   @override
   String toString() => message;

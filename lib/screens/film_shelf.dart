@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import '../network_status.dart';
 import '../theme.dart';
 import 'film_detail_screen.dart';
 import 'h_scroll.dart';
@@ -25,7 +26,28 @@ class FilmShelf extends StatefulWidget {
 }
 
 class _FilmShelfState extends State<FilmShelf> {
-  late final Future<List<Film>> _future = widget.loader();
+  late Future<List<Film>> _future = widget.loader();
+
+  void _retry() => setState(() => _future = widget.loader());
+
+  @override
+  void initState() {
+    super.initState();
+    NetworkStatus.online.addListener(_onNetwork);
+  }
+
+  @override
+  void dispose() {
+    NetworkStatus.online.removeListener(_onNetwork);
+    super.dispose();
+  }
+
+  bool _failed = false;
+
+  /// Koneksi kembali: muat ulang otomatis jika sebelumnya gagal.
+  void _onNetwork() {
+    if (NetworkStatus.online.value && _failed && mounted) _retry();
+  }
 
   static const _cardWidth = 116.0;
   static const _posterHeight = 172.0;
@@ -35,12 +57,12 @@ class _FilmShelfState extends State<FilmShelf> {
     return FutureBuilder<List<Film>>(
       future: _future,
       builder: (context, snap) {
-        // Gagal dimuat atau kosong: sembunyikan rak, jangan tampilkan error.
-        if (snap.connectionState == ConnectionState.done &&
-            (snap.hasError || (snap.data?.isEmpty ?? true))) {
+        final loading = snap.connectionState != ConnectionState.done;
+        _failed = !loading && snap.hasError;
+        // Kosong: sembunyikan rak.
+        if (!loading && !snap.hasError && (snap.data?.isEmpty ?? true)) {
           return const SizedBox.shrink();
         }
-        final loading = snap.connectionState != ConnectionState.done;
         return Padding(
           padding: const EdgeInsets.only(top: 26),
           child: Column(
@@ -63,41 +85,49 @@ class _FilmShelfState extends State<FilmShelf> {
                 child: Text(widget.subtitle,
                     style: TextStyle(fontSize: 11.5, color: C.muted)),
               ),
-              SizedBox(
-                height: _posterHeight + 62,
-                child: loading
-                    ? ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: 6,
-                        separatorBuilder: (_, __) => const SizedBox(width: 12),
-                        itemBuilder: (_, __) => const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Skeleton(
-                                width: _cardWidth,
-                                height: _posterHeight,
-                                radius: 12),
-                            SizedBox(height: 10),
-                            Skeleton(width: 90, height: 12),
-                            SizedBox(height: 6),
-                            Skeleton(width: 46, height: 10),
-                          ],
+              if (_failed)
+                ErrorView(
+                  compact: true,
+                  message: ErrorView.messageOf(snap.error),
+                  onRetry: _retry,
+                )
+              else
+                SizedBox(
+                  height: _posterHeight + 62,
+                  child: loading
+                      ? ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: 6,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 12),
+                          itemBuilder: (_, __) => const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Skeleton(
+                                  width: _cardWidth,
+                                  height: _posterHeight,
+                                  radius: 12),
+                              SizedBox(height: 10),
+                              Skeleton(width: 90, height: 12),
+                              SizedBox(height: 6),
+                              Skeleton(width: 46, height: 10),
+                            ],
+                          ),
+                        )
+                      : HScroll(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final f in snap.data!)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: _card(context, f),
+                                ),
+                            ],
+                          ),
                         ),
-                      )
-                    : HScroll(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final f in snap.data!)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 12),
-                                child: _card(context, f),
-                              ),
-                          ],
-                        ),
-                      ),
-              ),
+                ),
             ],
           ),
         );

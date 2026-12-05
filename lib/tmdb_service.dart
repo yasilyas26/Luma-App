@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'data.dart';
+import 'network_status.dart';
 import 'services.dart';
 
 /// Ulasan komunitas TMDb.
@@ -381,6 +382,8 @@ class TmdbService {
     } on AppError {
       rethrow;
     } catch (_) {
+      // Cek apakah ini karena internet mati (memicu layar offline).
+      NetworkStatus.reportFailure();
       throw AppError('Tidak bisa terhubung ke TMDb');
     }
   }

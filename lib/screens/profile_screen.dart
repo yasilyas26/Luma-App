@@ -100,7 +100,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: C.accent),
+                leading:
+                    const Icon(Icons.photo_library_outlined, color: C.accent),
                 title: const Text('Pilih foto dari perangkat'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -117,7 +118,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _useGoogle();
                   },
                 ),
-              if (ProfilePhoto.bytes.value != null || ProfilePhoto.showingGoogle)
+              if (ProfilePhoto.bytes.value != null ||
+                  ProfilePhoto.showingGoogle)
                 ListTile(
                   leading: Icon(Icons.delete_outline, color: C.muted),
                   title: const Text('Hapus foto'),
@@ -172,42 +174,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => Navigator.of(context).pop()),
                 const SizedBox(width: 14),
                 const Text('Profil',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               ],
             ),
             const SizedBox(height: 28),
             Center(
-              child: GestureDetector(
-                onTap: _photoOptions,
-                child: Stack(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                              color: C.accent.withValues(alpha: 0.3),
-                              blurRadius: 24)
-                        ],
-                      ),
-                      child: const UserAvatar(size: 96),
-                    ),
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: 32,
-                        height: 32,
+              child: Semantics(
+                button: true,
+                label: 'Ubah foto profil',
+                child: GestureDetector(
+                  onTap: _photoOptions,
+                  child: Stack(
+                    children: [
+                      Container(
                         decoration: BoxDecoration(
-                          color: C.card,
                           shape: BoxShape.circle,
-                          border: Border.all(color: C.border, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                                color: C.accent.withValues(alpha: 0.3),
+                                blurRadius: 24)
+                          ],
                         ),
-                        child: const Icon(Icons.photo_camera_outlined,
-                            size: 16, color: C.accent),
+                        child: const UserAvatar(size: 96),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: C.card,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: C.border, width: 1.5),
+                          ),
+                          child: const Icon(Icons.photo_camera_outlined,
+                              size: 16, color: C.accent),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -151,7 +151,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
                             size: 20,
-                            color: C.muted),
+                            color: C.muted,
+                            semanticLabel: _hide ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',)
                       )),
                   if (!login) ...[
                     PasswordChecklist(_pass.text),

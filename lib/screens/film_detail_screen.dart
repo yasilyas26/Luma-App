@@ -158,7 +158,9 @@ class _FilmDetailScreenState extends State<FilmDetailScreen> {
                     decoration: const BoxDecoration(
                         color: C.overlay, shape: BoxShape.circle),
                     child: const Icon(Icons.arrow_back,
-                        size: 22, color: C.onOverlay),
+                        size: 22,
+                        color: C.onOverlay,
+                        semanticLabel: 'Kembali'),
                   ),
                 ),
               ),

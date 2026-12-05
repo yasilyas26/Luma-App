@@ -84,11 +84,13 @@ class ThemeController {
     _apply();
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_key, switch (m) {
-        ThemeMode.dark => 'dark',
-        ThemeMode.light => 'light',
-        ThemeMode.system => 'system',
-      });
+      await p.setString(
+          _key,
+          switch (m) {
+            ThemeMode.dark => 'dark',
+            ThemeMode.light => 'light',
+            ThemeMode.system => 'system',
+          });
     } catch (_) {}
   }
 
@@ -119,7 +121,9 @@ class _BrightnessObserver with WidgetsBindingObserver {
 }
 
 ThemeData lumaTheme(bool dark) {
-  final base = dark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
+  final base = dark
+      ? ThemeData.dark(useMaterial3: true)
+      : ThemeData.light(useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: C.bg,
     colorScheme: base.colorScheme.copyWith(primary: C.accent),
@@ -215,7 +219,10 @@ class PrimaryButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[Icon(icon, size: 19), const SizedBox(width: 8)],
+            if (icon != null) ...[
+              Icon(icon, size: 19),
+              const SizedBox(width: 8)
+            ],
             Flexible(
               child: Text(label,
                   overflow: TextOverflow.ellipsis,
@@ -262,12 +269,36 @@ class CardBox extends StatelessWidget {
 
 class SquareIconButton extends StatelessWidget {
   const SquareIconButton(
-      {super.key, required this.icon, required this.onTap, this.size = 40});
+      {super.key,
+      required this.icon,
+      required this.onTap,
+      this.size = 40,
+      this.tooltip});
   final IconData icon;
   final VoidCallback onTap;
   final double size;
+
+  /// Label untuk pembaca layar & tooltip. Jika kosong, ditebak dari ikonnya.
+  final String? tooltip;
+
+  static String? _defaultLabel(IconData i) => switch (i) {
+        Icons.arrow_back => 'Kembali',
+        Icons.add => 'Tambah',
+        Icons.remove => 'Kurangi',
+        Icons.close => 'Tutup',
+        Icons.delete_outline => 'Hapus',
+        Icons.logout => 'Keluar',
+        _ => null,
+      };
+
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) {
+    final label = tooltip ?? _defaultLabel(icon);
+    final button = Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Container(
@@ -280,7 +311,10 @@ class SquareIconButton extends StatelessWidget {
           ),
           child: Icon(icon, size: 20),
         ),
-      );
+      ),
+    );
+    return label == null ? button : Tooltip(message: label, child: button);
+  }
 }
 
 class SegTabs extends StatelessWidget {
@@ -314,16 +348,14 @@ class SegTabs extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: i == index ? C.chip : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
-                      border:
-                          i == index ? Border.all(color: C.border) : null,
+                      border: i == index ? Border.all(color: C.border) : null,
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (icons != null) ...[
                           Icon(icons![i],
-                              size: 18,
-                              color: i == index ? C.accent : C.muted),
+                              size: 18, color: i == index ? C.accent : C.muted),
                           const SizedBox(width: 8),
                         ],
                         Text(labels[i],
@@ -373,14 +405,26 @@ class Avatar extends StatelessWidget {
 /// Poster placeholder bergradien (belum terhubung ke TMDb).
 class Poster extends StatelessWidget {
   const Poster(this.film,
-      {super.key, this.width, this.height, this.radius = 8, this.rating = true});
+      {super.key,
+      this.width,
+      this.height,
+      this.radius = 8,
+      this.rating = true});
   final Film film;
   final double? width;
   final double? height;
   final double radius;
   final bool rating;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Semantics(
+        image: true,
+        label: 'Poster film ${film.title}'
+            '${rating ? ', rating ${film.rating.toStringAsFixed(1)}' : ''}',
+        excludeSemantics: true,
+        child: _poster(),
+      );
+
+  Widget _poster() => Container(
         width: width,
         height: height,
         clipBehavior: Clip.antiAlias,
@@ -473,6 +517,109 @@ void showMsg(BuildContext context, String msg) {
     ));
 }
 
+/// Tampilan saat data gagal dimuat, lengkap dengan tombol "Coba lagi".
+/// [compact] untuk tempat sempit (mis. rak film horizontal).
+class ErrorView extends StatelessWidget {
+  const ErrorView({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.title = 'Gagal memuat',
+    this.compact = false,
+  });
+
+  final String title;
+  final String message;
+  final VoidCallback onRetry;
+  final bool compact;
+
+  /// Ubah error apa pun menjadi pesan yang ramah dibaca.
+  static String messageOf(Object? e) {
+    if (e is AppErrorLike) return e.message;
+    final t = '$e'.toLowerCase();
+    if (t.contains('socket') ||
+        t.contains('network') ||
+        t.contains('connection') ||
+        t.contains('unavailable')) {
+      return 'Periksa koneksi internetmu lalu coba lagi.';
+    }
+    return 'Terjadi kesalahan. Coba lagi sebentar lagi.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final offline = message.toLowerCase().contains('koneksi') ||
+        message.toLowerCase().contains('terhubung');
+    final icon = offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded;
+    final retry = TextButton.icon(
+      onPressed: onRetry,
+      icon: const Icon(Icons.refresh_rounded, size: 18),
+      label: const Text('Coba lagi'),
+      style: TextButton.styleFrom(
+        foregroundColor: C.accent,
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+
+    if (compact) {
+      return Semantics(
+        liveRegion: true,
+        child: CardBox(
+          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: C.pink),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(message,
+                    style: TextStyle(fontSize: 12.5, color: C.muted)),
+              ),
+              retry,
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: C.pink.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 30, color: C.pink),
+            ),
+            const SizedBox(height: 14),
+            Text(offline ? 'Tidak ada koneksi' : title,
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(message,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: C.muted)),
+            const SizedBox(height: 12),
+            retry,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dipenuhi oleh error aplikasi yang membawa pesan siap tampil
+/// (lihat `AppError` di services.dart).
+abstract interface class AppErrorLike {
+  String get message;
+}
 
 // ------------------------------------------------------------- Skeleton
 
@@ -608,7 +755,6 @@ class RowSkeleton extends StatelessWidget {
       );
 }
 
-
 // ----------------------------------------------------------- Liquid glass
 
 /// Panel kaca buram (frosted glass) yang tipis: blur ringan, isi tembus
@@ -708,10 +854,8 @@ class GlassBar extends StatelessWidget {
               color: C.bg.withValues(alpha: 1 - 0.45 * t),
               border: Border(
                 bottom: BorderSide(
-                  color: Color.lerp(
-                      C.border,
-                      Colors.white.withValues(alpha: C.dark ? 0.16 : 0.7),
-                      t)!,
+                  color: Color.lerp(C.border,
+                      Colors.white.withValues(alpha: C.dark ? 0.16 : 0.7), t)!,
                 ),
               ),
             ),

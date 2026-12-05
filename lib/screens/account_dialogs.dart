@@ -70,6 +70,7 @@ class _PwField extends StatelessWidget {
               prefixIcon: Icon(Icons.lock_outline, size: 20, color: C.muted),
               suffixIcon: IconButton(
                 onPressed: onToggle,
+                tooltip: hide ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
                 icon: Icon(
                     hide
                         ? Icons.visibility_outlined

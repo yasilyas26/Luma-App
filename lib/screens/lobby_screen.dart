@@ -105,6 +105,25 @@ class _LobbyScreenState extends State<LobbyScreen> {
     }
   }
 
+  /// Hapus film pilihan, lalu tampilkan snackbar "Urungkan" beberapa detik
+  /// supaya salah pencet bisa dibatalkan.
+  Future<void> _removePickWithUndo(Film film) async {
+    await _run(() => RoomService.removePick(code, film.id));
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text('"${film.title}" dihapus dari pilihan'),
+      duration: const Duration(seconds: 4),
+      behavior: SnackBarBehavior.floating,
+      action: SnackBarAction(
+        label: 'Urungkan',
+        textColor: C.accent,
+        onPressed: () => _run(() => RoomService.addPick(code, film)),
+      ),
+    ));
+  }
+
   Future<void> _leaveOrDelete() async {
     final host = _room?.isHost ?? false;
     final ok = await showDialog<bool>(
@@ -509,13 +528,16 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   right: 4,
                   top: 4,
                   child: InkWell(
-                    onTap: () => _run(() => RoomService.removePick(code, f.id)),
+                    onTap: () => _removePickWithUndo(f),
                     child: Container(
                       width: 24,
                       height: 24,
                       decoration: const BoxDecoration(
                           color: C.overlay, shape: BoxShape.circle),
-                      child: const Icon(Icons.close, size: 14, color: C.onOverlay),
+                      child: Icon(Icons.close,
+                          size: 14,
+                          color: C.onOverlay,
+                          semanticLabel: 'Hapus ${f.title} dari pilihan'),
                     ),
                   ),
                 ),
@@ -706,15 +728,130 @@ class _LobbyScreenState extends State<LobbyScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          PrimaryButton(
-            label: isReady ? 'Sudah Siap' : 'Siap untuk Voting',
-            icon: Icons.check_circle_outline,
-            height: 50,
-            onTap: (remaining == 0 && !isReady)
-                ? () => _run(() => RoomService.setReady(code))
-                : null,
-          ),
+          // Host yang sudah siap boleh memulai voting tanpa menunggu semua.
+          if (_room?.isHost ?? false)
+            PrimaryButton(
+              label: 'Mulai Voting',
+              icon: Icons.play_circle_outline,
+              height: 50,
+              onTap: remaining > 0
+                  ? null
+                  : () {
+                      // Anggota lain yang belum siap (host tidak dihitung).
+                      final others =
+                          members.where((m) => !m.isMe).toList();
+                      final notReady =
+                          others.where((m) => !m.ready).length;
+                      if (notReady == 0) {
+                        _run(() => RoomService.startVoting(code));
+                      } else {
+                        _confirmStartEarly(
+                            notReady, others.length, totalPicks);
+                      }
+                    },
+            )
+          else
+            PrimaryButton(
+              label: isReady ? 'Sudah Siap' : 'Siap untuk Voting',
+              icon: Icons.check_circle_outline,
+              height: 50,
+              onTap: (remaining == 0 && !isReady)
+                  ? () => _run(() => RoomService.setReady(code))
+                  : null,
+            ),
         ],
     );
+  }
+
+  Future<void> _confirmStartEarly(
+      int notReady, int total, int totalPicks) async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: C.card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: C.muted.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text('Mulai Voting Lebih Awal?',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(
+                  '$notReady anggota belum menekan siap. Jika voting dimulai '
+                  'sekarang, mereka tetap ikut voting, tapi tidak bisa lagi '
+                  'menambah film pilihan.',
+                  style: TextStyle(fontSize: 12.5, color: C.muted, height: 1.4)),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: C.deep,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: C.border),
+                ),
+                child: Column(children: [
+                  _sheetRow('Anggota siap', '${total - notReady} dari $total'),
+                  const SizedBox(height: 8),
+                  _sheetRow('Belum siap', '$notReady anggota',
+                      valueColor: notReady > 0 ? C.gold : null),
+                  Divider(height: 20, color: C.border),
+                  _sheetRow('Total film kandidat', '$totalPicks film', bold: true),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                  'Daftar film akan dikunci begitu voting dimulai dan tidak '
+                  'bisa diubah.',
+                  style: TextStyle(fontSize: 11.5, color: C.muted)),
+              const SizedBox(height: 20),
+              PrimaryButton(
+                label: 'Mulai Voting Sekarang',
+                height: 50,
+                onTap: () => Navigator.pop(ctx, true),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text('Tunggu Anggota Lain',
+                    style: TextStyle(
+                        color: C.muted, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok == true) await _run(() => RoomService.startVoting(code));
+  }
+
+  Widget _sheetRow(String label, String value,
+      {bool bold = false, Color? valueColor}) {
+    return Row(children: [
+      Text(label,
+          style: TextStyle(
+              fontSize: bold ? 13.5 : 13,
+              color: bold ? C.text : C.muted,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+      const Spacer(),
+      Text(value,
+          style: TextStyle(
+              fontSize: bold ? 15 : 13,
+              color: valueColor ?? C.text,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
+    ]);
   }
 }
